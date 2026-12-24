@@ -6,18 +6,19 @@
 
 #include <stddef.h>
 
-#define WHEEL_SPEED_PID_KP 0.15f
-#define WHEEL_SPEED_PID_KI 0.20f
-#define WHEEL_SPEED_PID_KD 0.001f
+/* About 2x the 42% tune for the flatter RPM-per-PWM slope near 100%. */
+#define WHEEL_SPEED_PID_KP 0.30f
+#define WHEEL_SPEED_PID_KI 0.40f
+#define WHEEL_SPEED_PID_KD 0.002f
 #define WHEEL_SPEED_PID_MAX_PWM_CORRECTION 30.0f
 #define WHEEL_SPEED_PID_SAMPLE_MS 50U
-#define WHEEL_SPEED_BASE_PWM_PERCENT 42.0f
 
 static PIDController s_controllers[CPR_WHEEL_TOTAL];
 static uint64_t s_cpr_milli[CPR_WHEEL_TOTAL];
 static uint16_t s_last_encoder_counts[CPR_WHEEL_TOTAL];
 static float s_pwm_corrections[CPR_WHEEL_TOTAL];
 static float s_base_speed_rpm;
+static float s_base_pwm_percent;
 static uint32_t s_elapsed_since_update_ms;
 static volatile uint8_t s_active;
 
@@ -46,13 +47,15 @@ static uint32_t WheelSpeedPid_ClampDuty(float duty_percent)
 }
 
 uint8_t WheelSpeedPid_Init(float base_speed_rpm,
+                           float base_pwm_percent,
                            const uint64_t cpr_milli[CPR_WHEEL_TOTAL],
                            const uint16_t initial_counts[CPR_WHEEL_TOTAL])
 {
   uint32_t wheel;
 
   s_active = 0U;
-  if ((base_speed_rpm <= 0.0f) || (cpr_milli == NULL) ||
+  if ((base_speed_rpm <= 0.0f) || (base_pwm_percent <= 0.0f) ||
+      (base_pwm_percent > 100.0f) || (cpr_milli == NULL) ||
       (initial_counts == NULL))
   {
     return 0U;
@@ -77,6 +80,7 @@ uint8_t WheelSpeedPid_Init(float base_speed_rpm,
   }
 
   s_base_speed_rpm = base_speed_rpm;
+  s_base_pwm_percent = base_pwm_percent;
   s_elapsed_since_update_ms = 0U;
   s_active = 1U;
   return 1U;
@@ -105,6 +109,7 @@ void WheelSpeedPid_Stop(void)
   s_active = 0U;
   s_elapsed_since_update_ms = 0U;
   s_base_speed_rpm = 0.0f;
+  s_base_pwm_percent = 0.0f;
 }
 
 uint8_t WheelSpeedPid_IsActive(void)
@@ -143,8 +148,18 @@ void WheelSpeedPid_Update(const uint16_t encoder_counts[CPR_WHEEL_TOTAL],
       float requested_duty = ((wheel == CPR_WHEEL_FL) ||
                               (wheel == CPR_WHEEL_RL)) ?
                              left_duty_percent : right_duty_percent;
-      float target_rpm = s_base_speed_rpm *
-                         (requested_duty / WHEEL_SPEED_BASE_PWM_PERCENT);
+      float target_rpm;
+
+      if (requested_duty < 0.0f)
+      {
+        requested_duty = 0.0f;
+      }
+      else if (requested_duty > 100.0f)
+      {
+        requested_duty = 100.0f;
+      }
+      target_rpm = s_base_speed_rpm *
+                   (requested_duty / s_base_pwm_percent);
 
       s_pwm_corrections[wheel] = PIDController_Update(&s_controllers[wheel],
                                                        target_rpm - measured_rpm,

@@ -3,21 +3,35 @@
 #include "chassis_geometry.h"
 #include "pid_controller.h"
 
-#define LINE_PID_KP 12.0f
-#define LINE_PID_KI 0.2f
-#define LINE_PID_KD 0.01f
-#define LINE_PID_MAX_CORRECTION_PERCENT 24.0f
+#define LINE_PID_REFERENCE_PWM_PERCENT 42.0f
+#define LINE_PID_REFERENCE_KP 12.0f
+#define LINE_PID_REFERENCE_KI 0.2f
+#define LINE_PID_REFERENCE_KD 0.01f
+#define LINE_PID_REFERENCE_MAX_CORRECTION_PERCENT 24.0f
 
 static PIDController s_controller;
 
-void LinePid_Init(void)
+void LinePid_Init(float base_pwm_percent)
 {
+  float gain_scale;
+  float max_correction_percent;
+
+  if (base_pwm_percent <= 0.0f)
+  {
+    base_pwm_percent = LINE_PID_REFERENCE_PWM_PERCENT;
+  }
+
+  /* Scale the original 42% tune with the requested forward speed. */
+  gain_scale = base_pwm_percent / LINE_PID_REFERENCE_PWM_PERCENT;
+  max_correction_percent = LINE_PID_REFERENCE_MAX_CORRECTION_PERCENT *
+                           gain_scale;
+
   PIDController_Init(&s_controller,
-                     LINE_PID_KP,
-                     LINE_PID_KI,
-                     LINE_PID_KD,
-                     -LINE_PID_MAX_CORRECTION_PERCENT,
-                     LINE_PID_MAX_CORRECTION_PERCENT);
+                     LINE_PID_REFERENCE_KP * gain_scale,
+                     LINE_PID_REFERENCE_KI * gain_scale,
+                     LINE_PID_REFERENCE_KD * gain_scale,
+                     -max_correction_percent,
+                     max_correction_percent);
 }
 
 void LinePid_Reset(void)

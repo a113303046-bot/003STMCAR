@@ -10,8 +10,8 @@
 /* The sensor order is left to right: OUT1, OUT2, OUT3, OUT4, OUT5.
    Most TCRT5000 comparator boards pull their digital output low on black. */
 #define LINE_SENSOR_BLACK_LEVEL GPIO_PIN_RESET
-#define LINE_BASE_PWM_PERCENT 42U
-#define LINE_BASE_SPEED_RPM 0.0f /* 0 uses the average measured RPM at 42% PWM. */
+#define LINE_BASE_PWM_PERCENT 100U
+#define LINE_BASE_SPEED_RPM 0.0f /* 0 uses the average RPM at LINE_BASE_PWM_PERCENT. */
 #define LINE_LOST_SEARCH_PWM_PERCENT 50U
 #define LINE_LOST_TURN_MS 900U
 #define LINE_LOST_STOP_MS 200U
@@ -209,7 +209,10 @@ static uint8_t LineFollower_ConfigureSpeedPid(void)
     return 0U;
   }
 
-  return WheelSpeedPid_Init(base_speed_rpm, cpr_milli, encoder_counts);
+  return WheelSpeedPid_Init(base_speed_rpm,
+                            (float)LINE_BASE_PWM_PERCENT,
+                            cpr_milli,
+                            encoder_counts);
 }
 
 static void LineFollower_ResetSpeedPid(void)
@@ -362,7 +365,7 @@ void LineFollower_Init(TIM_HandleTypeDef *pwm_timer,
   s_search_state = LINE_SEARCH_IDLE;
   s_search_direction = 1;
   s_search_state_elapsed_ms = 0U;
-  LinePid_Init();
+  LinePid_Init((float)LINE_BASE_PWM_PERCENT);
   WheelSpeedPid_Stop();
 
   for (wheel = 0U; wheel < CPR_WHEEL_TOTAL; ++wheel)

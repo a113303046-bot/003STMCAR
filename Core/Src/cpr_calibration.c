@@ -615,7 +615,7 @@ void CprCalibration_Init(UART_HandleTypeDef *uart,
   CprSend("\r\nMotors stopped. Press the blue button to start/pause line following.\r\n");
   if (LineFollower_IsSpeedPidActive() == 0U)
   {
-    CprSend("Wheel-speed PID needs 42% PWM sweep data or LINE_BASE_SPEED_RPM.\r\n");
+    CprSend("Wheel-speed PID needs sweep data at the configured line base PWM or LINE_BASE_SPEED_RPM.\r\n");
   }
   CprSend("All wheels default to 576 CPR; use START/STOP to recalibrate.\r\n");
   CprSend("Press 1/2/3/4 for a one-key PWM sweep of FL/FR/RL/RR.\r\n");

@@ -4,6 +4,7 @@
 #include "cpr_calibration.h"
 
 uint8_t WheelSpeedPid_Init(float base_speed_rpm,
+                           float base_pwm_percent,
                            const uint64_t cpr_milli[CPR_WHEEL_TOTAL],
                            const uint16_t initial_counts[CPR_WHEEL_TOTAL]);
 void WheelSpeedPid_Reset(const uint16_t encoder_counts[CPR_WHEEL_TOTAL]);
