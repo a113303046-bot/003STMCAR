@@ -54,6 +54,7 @@ static const int16_t s_sensor_positions_mm[5] =
 static TIM_HandleTypeDef *s_pwm_timer;
 static MotorPwmOutput s_outputs[CPR_WHEEL_TOTAL];
 static volatile uint8_t s_active;
+static volatile uint8_t s_paused_for_obstacle;
 static int8_t s_last_turn;
 static LineSearchState s_search_state;
 static int8_t s_search_direction;
@@ -356,6 +357,7 @@ void LineFollower_Init(TIM_HandleTypeDef *pwm_timer,
 
   s_pwm_timer = pwm_timer;
   s_active = 0U;
+  s_paused_for_obstacle = 0U;
   s_last_turn = 1;
   s_search_state = LINE_SEARCH_IDLE;
   s_search_direction = 1;
@@ -381,6 +383,7 @@ void LineFollower_Init(TIM_HandleTypeDef *pwm_timer,
 void LineFollower_Start(void)
 {
   s_active = 0U;
+  s_paused_for_obstacle = 0U;
   WheelSpeedPid_Stop();
   if (s_pwm_timer == NULL)
   {
@@ -402,11 +405,36 @@ void LineFollower_Start(void)
 void LineFollower_Stop(void)
 {
   s_active = 0U;
+  s_paused_for_obstacle = 0U;
   s_search_state = LINE_SEARCH_IDLE;
   s_search_state_elapsed_ms = 0U;
   LinePid_Reset();
   WheelSpeedPid_Stop();
   LineFollower_AllOff();
+}
+
+void LineFollower_PauseForObstacle(void)
+{
+  if (s_active != 0U)
+  {
+    s_paused_for_obstacle = 1U;
+  }
+}
+
+void LineFollower_ResumeAfterObstacle(void)
+{
+  if ((s_active == 0U) || (s_paused_for_obstacle == 0U))
+  {
+    return;
+  }
+
+  LineFollower_ResetSpeedPid();
+  LinePid_Reset();
+  s_search_state = LINE_SEARCH_IDLE;
+  s_search_direction = s_last_turn;
+  s_search_state_elapsed_ms = 0U;
+  LineFollower_SetAllForward();
+  s_paused_for_obstacle = 0U;
 }
 
 uint8_t LineFollower_IsActive(void)
@@ -428,7 +456,7 @@ void LineFollower_ControlTick(void)
   float left_percent;
   float right_percent;
 
-  if (s_active == 0U)
+  if ((s_active == 0U) || (s_paused_for_obstacle != 0U))
   {
     return;
   }

@@ -24,6 +24,8 @@
 #include "cpr_calibration.h"
 #include "line_follower.h"
 #include "motor_pwm_sweep.h"
+#include "obstacle_avoidance.h"
+#include "ultrasonic_sensor.h"
 
 /* USER CODE END Includes */
 
@@ -115,6 +117,7 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  UltrasonicSensor_Init();
   MX_TIM1_Init();
   MX_TIM2_Init();
   MX_TIM3_Init();
@@ -143,6 +146,7 @@ int main(void)
 
   MotorPwmSweep_Init(&huart2, &htim1, motor_pwm_outputs);
   LineFollower_Init(&htim1, motor_pwm_outputs);
+  ObstacleAvoidance_Init(&htim1, motor_pwm_outputs);
   CprCalibration_Init(&huart2, &htim2, &htim5, &htim4, &htim3);
   if (HAL_TIM_Base_Start_IT(&htim6) != HAL_OK)
   {
@@ -160,6 +164,7 @@ int main(void)
     /* USER CODE BEGIN 3 */
     CprCalibration_Poll();
     MotorPwmSweep_Poll();
+    ObstacleAvoidance_Poll();
   }
   /* USER CODE END 3 */
 }
